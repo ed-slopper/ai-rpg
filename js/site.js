@@ -27,7 +27,7 @@
     try { await loading; } finally { loading = null; } return engine;
   }
   // The answer's exact form, without a single needless space or line break: a third fewer words to write than ordinary JSON, so a
-  // third less waiting. Descriptions that only the picture and sound AIs would read stay empty here.
+  // third less waiting. Descriptions that only the picture and sound AIs would read are left out.
   const UNREAD = new Set(["image_prompt", "background_describe", "music_describe", "describe"]);
   const MOST = { features: 14, people: 5, items: 7, exits: 4, things: 7, gained: 8 }; // small AIs can go on listing things for ever
   const PICTURES = [..."🪙💰💎💍👑📿🔑🗝📜📖📕🗺✉🖋🕯🏮🔦🔥🪵🪨🧱🪓🔨⛏🔧🪛🔩⚙🪚🧰🗡⚔🏹🛡🪃🔫💣🔪🍴🥄🍽🏺🍶🍺🍷🫖☕🧪⚗🩹💊🌿🍃🍀🌾🌸🌹🍄🌰🥥🍎🍌🍇🍓🍊🥕🥔🧅🌽🍞🥐🧀🥚🍖🍗🥩🐟🦐🍯🧂🥣🍲🥧🍰👕👖🧥👗👢👞🥾🧤🧣🎩🪖👓🎒👜🧺📦🪣🧹🪢🧵🧶🪡🪶🦴🐚🪞🪟🚪🪑🛏🔔🎵🪕🥁🎲🎭🗿⚱🏆🔮⏳🧭🔭🔬📷📱💻🔋💡📡🧲🧸⚓🛶⛺🚩🎣🪤🐴🐾"];
@@ -36,7 +36,7 @@
     const of = (s, key) => {
       if (s.enum) return "(" + s.enum.map(v => lit(JSON.stringify(v))).join(" | ") + ")";
       if (s.type === "object") { const id = "o" + rules.length; rules.push(""); const at = rules.length - 1;
-        rules[at] = `${id} ::= "{" ` + Object.entries(s.properties).map(([k, v], i) => { const one = `${lit((i ? "," : "") + JSON.stringify(k) + ":")} ${UNREAD.has(k) ? lit('""') : k === "emoji" || k === "note" || k === "name" && !v.enum ? k : of(v, k)}`; return i && s.required && !s.required.includes(k) ? `(${one})?` : one; }).join(" ") + ' "}"'; return id; }
+        rules[at] = `${id} ::= "{" ` + Object.entries(s.properties).filter(([k]) => !UNREAD.has(k)).map(([k, v], i) => { const one = `${lit((i ? "," : "") + JSON.stringify(k) + ":")} ${k === "emoji" || k === "note" || k === "name" && !v.enum ? k : of(v, k)}`; return i && s.required && !s.required.includes(k) ? `(${one})?` : one; }).join(" ") + ' "}"'; return id; }
       if (s.type === "array") { const it = of(s.items), lo = s.minItems || 0, hi = s.maxItems || MOST[key] || 4; const more = `("," ${it}){${Math.max(0, lo - 1)},${hi - 1}}`; return lo ? `("[" ${it} ${more} "]")` : `("[" (${it} ${more})? "]")`; }
       return { string: "str", integer: "int", number: "num", boolean: "bool" }[s.type];
     };
