@@ -30,8 +30,9 @@
   // third less waiting. Descriptions that only the picture and sound AIs would read stay empty here.
   const UNREAD = new Set(["image_prompt", "background_describe", "music_describe", "describe"]);
   const MOST = { features: 14, people: 5, items: 7, exits: 4, things: 7, gained: 8 }; // small AIs can go on listing things for ever
+  const PICTURES = [..."🪙💰💎💍👑📿🔑🗝📜📖📕🗺✉🖋🕯🏮🔦🔥🪵🪨🧱🪓🔨⛏🔧🪛🔩⚙🪚🧰🗡⚔🏹🛡🪃🔫💣🔪🍴🥄🍽🏺🍶🍺🍷🫖☕🧪⚗🩹💊🌿🍃🍀🌾🌸🌹🍄🌰🥥🍎🍌🍇🍓🍊🥕🥔🧅🌽🍞🥐🧀🥚🍖🍗🥩🐟🦐🍯🧂🥣🍲🥧🍰👕👖🧥👗👢👞🥾🧤🧣🎩🪖👓🎒👜🧺📦🪣🧹🪢🧵🧶🪡🪶🦴🐚🪞🪟🚪🪑🛏🔔🎵🪕🥁🎲🎭🗿⚱🏆🔮⏳🧭🔭🔬📷📱💻🔋💡📡🧲🧸⚓🛶⛺🚩🎣🪤🐴🐾"];
   function grammar(schema) {
-    const rules = ['str ::= "\\"" ([^"\\\\\\x00-\\x1f] | "\\\\" ["\\\\/bfnrt]){0,900} "\\""', 'name ::= "\\"" [^"\\\\\\x00-\\x1f]{1,48} "\\""', 'emoji ::= "\\"" [\\u2600-\\u27bf\\U0001f300-\\U0001faff] [\\ufe0f]? "\\""', 'note ::= "\\"" [^"\\\\\\x00-\\x1f]{0,70} "\\""', 'int ::= "-"? [0-9]{1,6}', 'num ::= "-"? [0-9]{1,5} ("." [0-9]{1,2})?', 'bool ::= "true" | "false"'], lit = s => JSON.stringify(s);
+    const rules = ['str ::= "\\"" ([^"\\\\\\x00-\\x1f] | "\\\\" ["\\\\/bfnrt]){0,900} "\\""', 'name ::= "\\"" [^"\\\\\\x00-\\x1f]{1,48} "\\""', `emoji ::= ${PICTURES.map(e => JSON.stringify(JSON.stringify(e))).join(" | ")}`, 'note ::= "\\"" [^"\\\\\\x00-\\x1f]{0,70} "\\""', 'int ::= "-"? [0-9]{1,6}', 'num ::= "-"? [0-9]{1,5} ("." [0-9]{1,2})?', 'bool ::= "true" | "false"'], lit = s => JSON.stringify(s);
     const of = (s, key) => {
       if (s.enum) return "(" + s.enum.map(v => lit(JSON.stringify(v))).join(" | ") + ")";
       if (s.type === "object") { const id = "o" + rules.length; rules.push(""); const at = rules.length - 1;
