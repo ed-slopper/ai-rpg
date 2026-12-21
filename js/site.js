@@ -32,7 +32,7 @@
   const MOST = { features: 14, people: 5, items: 7, exits: 4, things: 7, gained: 8 }; // small AIs can go on listing things for ever
   const PICTURES = [..."🪙💰💎💍👑📿🔑🗝📜📖📕🗺✉🖋🕯🏮🔦🔥🪵🪨🧱🪓🔨⛏🔧🪛🔩⚙🪚🧰🗡⚔🏹🛡🪃🔫💣🔪🍴🥄🍽🏺🍶🍺🍷🫖☕🧪⚗🩹💊🌿🍃🍀🌾🌸🌹🍄🌰🥥🍎🍌🍇🍓🍊🥕🥔🧅🌽🍞🥐🧀🥚🍖🍗🥩🐟🦐🍯🧂🥣🍲🥧🍰👕👖🧥👗👢👞🥾🧤🧣🎩🪖👓🎒👜🧺📦🪣🧹🪢🧵🧶🪡🪶🦴🐚🪞🪟🚪🪑🛏🔔🎵🪕🥁🎲🎭🗿⚱🏆🔮⏳🧭🔭🔬📷📱💻🔋💡📡🧲🧸⚓🛶⛺🚩🎣🪤🐴🐾"];
   function grammar(schema) {
-    const rules = ['str ::= "\\"" ([^"\\\\\\x00-\\x1f] | "\\\\" ["\\\\/bfnrt]){0,900} "\\""', 'name ::= "\\"" [^"\\\\\\x00-\\x1f]{1,48} "\\""', `emoji ::= ${PICTURES.map(e => JSON.stringify(JSON.stringify(e))).join(" | ")}`, 'note ::= "\\"" [^"\\\\\\x00-\\x1f]{0,70} "\\""', 'int ::= "-"? [0-9]{1,6}', 'num ::= "-"? [0-9]{1,5} ("." [0-9]{1,2})?', 'bool ::= "true" | "false"'], lit = s => JSON.stringify(s);
+    const rules = ['str ::= "\\"" ([^"\\\\\\x00-\\x1f] | "\\\\" ["\\\\/bfnrt])* "\\""', 'name ::= "\\"" [^"\\\\\\x00-\\x1f]+ "\\""', `emoji ::= ${PICTURES.map(e => JSON.stringify(JSON.stringify(e))).join(" | ")}`, 'note ::= "\\"" [^"\\\\\\x00-\\x1f]* "\\""', 'int ::= "-"? [0-9]{1,6}', 'num ::= "-"? [0-9]{1,5} ("." [0-9]{1,2})?', 'bool ::= "true" | "false"'], lit = s => JSON.stringify(s);
     const of = (s, key) => {
       if (s.enum) return "(" + s.enum.map(v => lit(JSON.stringify(v))).join(" | ") + ")";
       if (s.type === "object") { const id = "o" + rules.length; rules.push(""); const at = rules.length - 1;
@@ -51,6 +51,7 @@
       const r = await e.chat.completions.create({ messages: b.messages, temperature: o.temperature ?? 0.7, max_tokens: o.num_predict || 1200, ...(o.top_k === 1 ? { top_p: 0.01 } : {}), ...(o.seed != null ? { seed: o.seed } : {}), extra_body: { enable_thinking: false },
         ...(b.format ? { response_format: { type: "grammar", grammar: grammar(b.format) } } : {}) });
       if (signal?.aborted) throw new DOMException("cancelled", "AbortError");
+      const x = r.usage?.extra || {}; console.debug(`story AI: ${r.usage?.prompt_tokens} words read, ${r.usage?.completion_tokens} written, ${Math.round(x.decode_tokens_per_s)}/s, first after ${x.time_to_first_token_s?.toFixed(1)} s (form ${x.grammar_init_s?.toFixed(1)} s)`);
       return json({ message: { content: r.choices[0].message.content || "" }, eval_count: r.usage?.completion_tokens || 0, total_duration: (performance.now() - t0) * 1e6, load_duration: (t1 - t0) * 1e6 });
     } finally { signal?.removeEventListener("abort", stop); }
   }
