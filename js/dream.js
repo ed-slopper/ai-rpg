@@ -361,7 +361,7 @@ function applyTurn(t, opts, label, input) {
   G.turn++;
   const min = opts.journey ? opts.journey.days * 1440 : Math.max(0.5, Math.min(24 * 60, Number(t.minutes_passed) || 1));
   const felt = live(G.char, t, { min, now: G.time_min + min, input: opts.edge || opts.journey || opts.start ? "" : input, journey: !!opts.journey, dry: rootOf(curLayer())?.land === "desert" }); // before anything lands in the bag: a hurt leg is no item
-  G.place = t.place || G.place; G.memory = t.scene_memory || G.memory; G.status = t.status || "";
+  G.place = t.place || G.place; const word = v => /^\s*(none|null|n\/a|nothing|unknown|undefined)\.?\s*$/i.test(v || "") ? "" : v || ""; G.memory = word(t.scene_memory) || G.memory; G.status = word(t.status);
   G.things = (t.things || []).slice(0, 8).map(x => ({ name: x.name, kind: KINDS.includes(x.kind) ? x.kind : "feature", x: clamp01(x.x), y: clamp01(x.y), stealable: !!x.stealable, weight_kg: Math.max(0, Number(x.weight_kg) || 0) }));
   handOver(t, opts); takeFromMap(t, opts); noteTaken(t, opts); G.things = stillThere(G.things);
   const toChart = moveOnMap(t, opts, input);
