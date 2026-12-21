@@ -30,11 +30,11 @@
   // third less waiting. Descriptions that only the picture and sound AIs would read stay empty here.
   const UNREAD = new Set(["image_prompt", "background_describe", "music_describe", "describe"]);
   function grammar(schema) {
-    const rules = ['str ::= "\\"" ([^"\\\\\\x00-\\x1f] | "\\\\" ["\\\\/bfnrt])* "\\""', 'int ::= "-"? [0-9]{1,6}', 'num ::= "-"? [0-9]{1,5} ("." [0-9]{1,2})?', 'bool ::= "true" | "false"'], lit = s => JSON.stringify(s);
+    const rules = ['str ::= "\\"" ([^"\\\\\\x00-\\x1f] | "\\\\" ["\\\\/bfnrt])* "\\""', 'emoji ::= "\\"" [\\u2600-\\u27bf\\U0001f300-\\U0001faff] [\\ufe0f]? "\\""', 'note ::= "\\"" [^"\\\\\\x00-\\x1f]{0,70} "\\""', 'int ::= "-"? [0-9]{1,6}', 'num ::= "-"? [0-9]{1,5} ("." [0-9]{1,2})?', 'bool ::= "true" | "false"'], lit = s => JSON.stringify(s);
     const of = s => {
       if (s.enum) return "(" + s.enum.map(v => lit(JSON.stringify(v))).join(" | ") + ")";
       if (s.type === "object") { const id = "o" + rules.length; rules.push(""); const at = rules.length - 1;
-        rules[at] = `${id} ::= "{" ` + Object.entries(s.properties).map(([k, v], i) => { const one = `${lit((i ? "," : "") + JSON.stringify(k) + ":")} ${UNREAD.has(k) ? lit('""') : of(v)}`; return i && s.required && !s.required.includes(k) ? `(${one})?` : one; }).join(" ") + ' "}"'; return id; }
+        rules[at] = `${id} ::= "{" ` + Object.entries(s.properties).map(([k, v], i) => { const one = `${lit((i ? "," : "") + JSON.stringify(k) + ":")} ${UNREAD.has(k) ? lit('""') : k === "emoji" || k === "note" ? k : of(v)}`; return i && s.required && !s.required.includes(k) ? `(${one})?` : one; }).join(" ") + ' "}"'; return id; }
       if (s.type === "array") { const it = of(s.items), lo = s.minItems || 0, hi = s.maxItems; const more = `("," ${it}){${Math.max(0, lo - 1)},${hi ? hi - 1 : ""}}`; return lo ? `("[" ${it} ${more} "]")` : `("[" (${it} ${more})? "]")`; }
       return { string: "str", integer: "int", number: "num", boolean: "bool" }[s.type];
     };

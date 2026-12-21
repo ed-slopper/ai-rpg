@@ -706,7 +706,7 @@ function syncInventory(list) {
   for (const it of list.slice(0, 40)) {
     let name = String(it.name || "").trim(); if (!/\p{L}/u.test(name)) name = (String(it.note || "").split(/[,.;(]/)[0].trim().slice(0, 30)) || "thing " + (it.emoji || name); if (!name) continue; seen.add(name);
     const old = G.items[name];
-    G.items[name] = { name, emoji: it.emoji || old?.emoji || "📦", qty: Math.max(1, Number(it.qty) || 1), worn: !!it.worn, note: it.note || old?.note || "",
+    G.items[name] = { name, emoji: (/\p{L}/u.test(it.emoji || "") ? "" : it.emoji) || old?.emoji || "📦", qty: Math.max(1, Number(it.qty) || 1), worn: !!it.worn, note: it.note || old?.note || "",
       weight_kg: Math.max(0, Number(it.weight_kg ?? old?.weight_kg) || 0), value: it.value ?? old?.value ?? "", stats: it.stats ?? old?.stats ?? "", condition: Math.max(0, Math.min(100, Number(it.condition ?? old?.condition ?? 100))),
       since: old?.since ?? G.turn, icon: old?.icon || false };
   }
