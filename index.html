@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI RPG - describe any world and play in it</title>
+<meta name="description" content="An AI game master in your browser: describe any world, explore its maps, walk its rooms in 3D. Runs on your own graphics card.">
+<meta property="og:title" content="AI RPG">
+<meta property="og:description" content="Describe any world and play in it. The AI runs in your browser.">
+<meta property="og:image" content="https://ed-slopper.github.io/ai-rpg/preview.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="css/dream.css">
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
+<link rel="stylesheet" href="css/site.css">
+<script src="js/site.js"></script>
+</head>
+<body class="sheet-open">
+
+<!-- left: the character sheet, always there (☰ folds it). Click a heading to fold that part. -->
+<aside id="sheet">
+  <div class="sheet-head"><b id="charName">Wanderer</b> <span id="charLevel"></span></div>
+  <div class="bar hp"><i id="hpBar"></i><span id="hpText"></span></div>
+  <div id="needs"><div class="bar food"><i id="foodBar"></i><span id="foodText"></span></div><div class="bar water"><i id="waterBar"></i><span id="waterText"></span></div><div class="bar energy"><i id="energyBar"></i><span id="energyText"></span></div></div>
+  <div id="hurts"></div>
+  <div class="bar xp"><i id="xpBar"></i><span id="xpText"></span></div>
+  <div id="statusLine"></div>
+  <section class="fold" data-fold="stats"><h4>Abilities</h4><div class="fold-body"><div id="stats"></div></div></section>
+  <section class="fold" data-fold="dice"><h4>Dice</h4><div class="fold-body"><div id="dice"></div><div id="rollOut"></div></div></section>
+  <section class="fold" data-fold="worn"><h4>Wearing</h4><div class="fold-body"><div id="wornList" class="slots worn" data-box="worn"></div></div></section>
+  <section class="fold" data-fold="carry"><h4>Carrying <button id="invOpen" title="Open the big inventory">⤢</button></h4>
+    <div class="fold-body"><div class="bar load"><i id="loadBar"></i><span id="loadText"></span></div><div id="carry" class="slots" data-box="carry"></div></div></section>
+  <section class="fold" data-fold="craft"><h4>Crafting</h4><div class="fold-body craft-area" id="craftSmall"></div></section>
+  <section class="fold" data-fold="ground"><h4>Around you <small>red = belongs to someone</small></h4><div class="fold-body"><div id="ground" class="slots ground" data-box="ground"></div></div></section>
+</aside>
+<button id="sheetBtn" title="Character sheet">☰</button>
+
+<div id="gutSheet" title="Drag to resize the character sheet"></div>
+<main id="main">
+  <!-- top screen: what you see -->
+  <section id="top">
+    <img id="frameA" class="frame show" alt="">
+    <img id="frameB" class="frame" alt="">
+    <div id="pois"></div>
+    <button id="view3d" type="button" class="hidden" title="Switch between the picture and a 3D view you can walk around in, built from the map"></button>
+    <div id="tip3d"></div>
+    <div id="aim3d"></div>
+    <div id="wait3d"><span class="ring-spin"></span><small id="wait3dText"></small></div>
+    <button id="enter3d" type="button" class="hidden"></button>
+    <small id="keys3d">click to look around with the mouse · drag to look · WASD to walk</small>
+    <div id="empty"><div>Choose a world in ⚙ and press <b>Start</b>.</div></div>
+    <div id="picLoad" class="loader hidden"><span class="ring-spin"></span><small id="picLoadText">drawing…</small></div>
+    <div id="accept" class="hidden"><div id="acceptText"></div><div class="btns"><button id="acceptYes" class="ok">✓ Accept</button><button id="acceptNo" class="no">✕</button></div></div>
+  </section>
+  <div class="gutter" id="gutTop" title="Drag to resize the picture and the story"></div>
+  <!-- the story, between the screens -->
+  <section id="story">
+    <div id="narr"></div>
+    <div id="again">🔊 click to hear it again</div>
+    <div id="storyLoad" class="loader hidden"><span class="ring-spin"></span><small id="storyLoadText">thinking…</small></div>
+  </section>
+  <!-- bottom screen: the map, and the text box -->
+  <div class="gutter" id="gutStory" title="Drag to resize the story and the map"></div>
+  <section id="bottom">
+    <canvas id="map"></canvas>
+    <div id="mapPins"></div>
+    <div id="mapNav"><button id="mapUp" class="hidden" title="Step out: the map of the place around this one">◀ <span></span></button><button id="mapIn" class="hidden" title="Step back in">▶ <span></span></button><button id="mapHere" class="hidden" title="Back to where you are">⌖ where I am</button><button id="mapAll" class="hidden" title="Show every place you have explored, or come closer to where you are"></button><button id="pinBtn" class="hidden" title="Show or hide the pictures of where you have been">📷</button><b id="mapTitle"></b></div>
+    <div id="mapLoad" class="loader hidden"><div class="ring-spin"></div><small id="mapLoadText"></small></div>
+    <div id="mapTip"></div>
+    <form id="cmd" autocomplete="off">
+      <button type="button" id="mode" title="Do something, or ask the story a question (no time passes)">Do</button>
+      <input id="cmdInput" placeholder="Click a place on the map or a ring in the picture - or type what you do…">
+      <span id="rollChip" class="hidden"></span>
+      <button type="button" id="cancel" title="Cancel">✕</button>
+      <button type="submit" id="submit" class="hidden" title="Go">✓</button>
+    </form>
+  </section>
+</main>
+
+<div id="topbar">
+  <button id="modelChip" title="Models in use - click to redraw or retell with them"></button>
+  <button id="musicBtn" title="Music on/off (your own tracks in game/music/dream, or a generated score)">🎵</button>
+  <button id="voiceBtn" title="Narrator voice on/off">🔊</button>
+  <button id="saveBtn" title="Save or load a game">💾</button>
+  <button id="histBtn" title="History: every turn, its picture and words">📜</button>
+  <button id="aiBtn" title="Choose where the story AI runs">🧠</button>
+  <button id="gear" title="Settings">⚙</button>
+  <a id="home" href="/" title="Choose another situation">⌂</a>
+</div>
+<div id="modelPop" class="hidden"></div>
+
+<aside id="panel" class="hidden">
+  <h3>World</h3>
+  <div class="row"><select id="preset" title="Worlds to choose from; your own are at the end"></select><button id="worldSave" type="button" title="Save this world (and its picture style) under a name of your own">💾</button><button id="worldDel" type="button" class="hidden" title="Delete this saved world">🗑</button><button id="worldIdeas" type="button" title="The story AI thinks up worlds to play in">✨ Ideas</button></div>
+  <div id="worldName" class="row hidden"><input maxlength="40" placeholder="name for this world"><button type="button">✓ Save</button></div>
+  <div id="worldList" class="chips"></div>
+  <textarea id="worldText" rows="5" placeholder="Describe the world, its rules and the goal…"></textarea>
+  <h3 class="full-only">Picture style</h3>
+  <div class="row full-only"><select id="styleSel" title="Picture styles to choose from; your own are at the end"></select><button id="styleSave" type="button" title="Save this picture style under a name of your own">💾</button><button id="styleDel" type="button" class="hidden" title="Delete this saved style">🗑</button><button id="styleIdeas" type="button" title="The story AI suggests picture styles that suit this world">✨ Ideas</button></div>
+  <div id="styleName" class="row hidden"><input maxlength="40" placeholder="name for this style"><button type="button">✓ Save</button></div>
+  <div id="styleList" class="chips"></div>
+  <textarea class="full-only" id="styleText" rows="2" placeholder="What the pictures should look like…"></textarea>
+  <label class="row">Your name <input id="nameText"></label>
+  <button id="startBtn" class="primary">Start / restart this world</button>
+  <label class="row" title="The same seed with the same AI models makes the same world: the same start, maps and pictures">World seed <input id="seedCode" readonly placeholder="start a game to get one"> <button id="seedCopy" type="button">📋 Copy</button></label>
+  <label class="row">Play a seed <input id="seedIn" placeholder="paste a seed code someone shared"> <button id="seedPlay" type="button">▶ Play</button></label>
+  <div class="note" id="seedNote"></div>
+
+  <h3>Playing</h3>
+  <label class="row"><input type="checkbox" id="needAccept"> Ask me to accept each action first</label>
+  <label class="row"><input type="checkbox" id="sfx"> Sound effects and background sounds (the story AI picks them)</label>
+  <label class="row full-only"><input type="checkbox" id="pics"> Draw pictures (off = story and map only, much faster)</label>
+  <label class="row">Walk on for <input type="range" id="skip" min="5" max="300" step="5"> <b id="skipVal"></b></label>
+  <small>How long "follow the path" lasts when you click on it.</small>
+  <label class="row">Text speed <input type="range" id="typeSpeed" min="0" max="400" step="20"> <b id="typeSpeedVal"></b></label>
+
+  <h3 class="full-only">Picture</h3>
+  <label class="row full-only">Resolution <input type="range" id="res" min="256" max="1024" step="64"> <b id="resVal"></b></label>
+  <label class="row full-only">Continuity <input type="range" id="cont" min="0" max="1" step="0.05"> <b id="contVal"></b></label>
+  <button id="regen" type="button" class="primary full-only" title="Draw this same moment again with these settings">🔄 Redraw picture</button>
+  <small class="full-only">Continuity: how much each new picture keeps from the last one (0 = draw fresh every time).</small>
+
+  <h3>Models <small>(remembered for next time)</small></h3>
+  <div id="hw"></div>
+  <label class="row">Story AI <select id="llm"></select></label>
+  <div id="llmNote" class="note"></div>
+  <label class="row full-only">Image AI <select id="img"></select></label>
+  <div id="imgNote" class="note full-only"></div>
+  <label class="row full-only">Vision AI <select id="vis"></select></label>
+  <div id="visNote" class="note full-only"></div>
+  <label class="row">Narrator voice <select id="voiceSel">
+    <option value="off">off</option>
+    <option value="system">Built-in voice (no download)</option>
+    <option value="kokoro">★ AI voice - deep old British storyteller (90 MB, once)</option>
+  </select></label>
+  <div id="voiceNote" class="note"></div>
+  <label class="row full-only">Sound effects AI <select id="sndSel"></select></label>
+  <div id="sndNote" class="note full-only"></div>
+  <label class="row full-only">Music AI <select id="musSel"></select></label>
+  <div id="musNote" class="note full-only"></div>
+  <small>★ = picked for your PC. ⬇ = not downloaded yet: choose it to download it; it switches over when ready.</small>
+</aside>
+
+<!-- the big inventory -->
+<div id="invWin" class="hidden">
+  <div class="inv-box">
+    <div class="inv-head"><b>Inventory</b> <small>drag things to move them - wearing, dropping and taking are actions</small><button id="invClose">✕</button></div>
+    <div class="inv-cols">
+      <div><h4>Wearing</h4><div id="wornBig" class="slots worn big" data-box="worn"></div></div>
+      <div><h4>Crafting</h4><div class="craft-area" id="craftBig"></div></div>
+    </div>
+    <h4>Carrying <span id="loadBig"></span></h4><div id="carryBig" class="slots big" data-box="carry"></div>
+    <h4>On the ground / around you <small>red = belongs to someone: taking it is stealing</small></h4><div id="groundBig" class="slots big ground" data-box="ground"></div>
+  </div>
+</div>
+
+<!-- saved games -->
+<div id="saveWin" class="hidden">
+  <div class="hist-box">
+    <div class="inv-head"><b>Saved games</b> <small>kept in this browser; autosaved every 5 turns. Save a copy to be safe</small><button id="saveClose">✕</button></div>
+    <div class="sv-new"><input id="saveName" maxlength="60" placeholder="name this save"><button id="saveNew" class="ok">💾 Save this game</button><button id="saveFile" title="Save a copy anywhere you like, to share or keep">⬇ Save a copy…</button><button id="loadFile">📂 Load a file…</button></div>
+    <div id="saveNote" class="note"></div>
+    <div id="saveList"></div>
+  </div>
+</div>
+
+<!-- pictures from one spot on the map -->
+<div id="visitWin" class="hidden">
+  <div class="visit-box">
+    <div class="inv-head"><b id="visitTitle"></b> <small id="visitWhen"></small><button id="visitGo" class="ok"></button><button id="visitClose">✕</button></div>
+    <div class="visit-pic"><button id="visitPrev" title="Earlier">◀</button><img id="visitImg" alt=""><button id="visitNext" title="Later">▶</button></div>
+    <div id="visitText"></div><div id="visitStrip"></div>
+  </div>
+</div>
+
+<!-- history of the story -->
+<div id="histWin" class="hidden">
+  <div class="hist-box">
+    <div class="inv-head"><b>History</b> <small>every turn, the pictures and words, and the models that made them</small>
+      <button id="histClose">✕</button></div>
+    <div id="histList"></div>
+  </div>
+</div>
+<div id="bigPic" class="hidden"><img alt=""><div></div></div>
+
+<div id="tip" class="hidden"></div>
+<div id="welcome" class="hidden"><div class="w-box">
+  <button id="wClose" type="button" title="Close">✕</button>
+  <h1>AI RPG</h1>
+  <p>Describe any world and play in it. An AI tells the story, draws up the maps, and answers whatever you do; the dice are real.</p>
+  <section><h2>Play right here</h2>
+    <div class="w-row"><select id="wModel"></select><button id="wGo" type="button">▶ Download and play</button></div>
+    <small id="wWhy"></small><br><small>The AI runs on your own graphics card, in this page. Nothing you type is sent anywhere.</small>
+  </section>
+  <section><h2>Or use your own Ollama</h2>
+    <div class="w-row"><input id="wUrl" value="http://127.0.0.1:11434" spellcheck="false"><button id="wOwn" type="button">Connect</button></div>
+    <details><summary>How?</summary>Ollama only talks to websites you allow. On Windows, run this once in a terminal, then quit Ollama and start it again:<br><code id="wOrigin"></code></details>
+  </section>
+  <div id="wBar" class="hidden"><i></i></div><div id="wNote"></div>
+  <small>The <a href="https://github.com/ed-slopper/survival-sim" target="_blank" rel="noopener">full version</a> for Windows also paints a picture of every scene and makes its own sound effects and music.</small>
+</div></div>
+<script type="module" src="js/dream.js"></script>
+</body>
+</html>
