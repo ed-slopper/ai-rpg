@@ -29,13 +29,14 @@
   // The answer's exact form, without a single needless space or line break: a third fewer words to write than ordinary JSON, so a
   // third less waiting. Descriptions that only the picture and sound AIs would read stay empty here.
   const UNREAD = new Set(["image_prompt", "background_describe", "music_describe", "describe"]);
+  const MOST = { features: 14, people: 5, items: 7, exits: 4, things: 7, gained: 8 }; // small AIs can go on listing things for ever
   function grammar(schema) {
-    const rules = ['str ::= "\\"" ([^"\\\\\\x00-\\x1f] | "\\\\" ["\\\\/bfnrt])* "\\""', 'emoji ::= "\\"" [\\u2600-\\u27bf\\U0001f300-\\U0001faff] [\\ufe0f]? "\\""', 'note ::= "\\"" [^"\\\\\\x00-\\x1f]{0,70} "\\""', 'int ::= "-"? [0-9]{1,6}', 'num ::= "-"? [0-9]{1,5} ("." [0-9]{1,2})?', 'bool ::= "true" | "false"'], lit = s => JSON.stringify(s);
-    const of = s => {
+    const rules = ['str ::= "\\"" ([^"\\\\\\x00-\\x1f] | "\\\\" ["\\\\/bfnrt]){0,900} "\\""', 'name ::= "\\"" [^"\\\\\\x00-\\x1f]{1,48} "\\""', 'emoji ::= "\\"" [\\u2600-\\u27bf\\U0001f300-\\U0001faff] [\\ufe0f]? "\\""', 'note ::= "\\"" [^"\\\\\\x00-\\x1f]{0,70} "\\""', 'int ::= "-"? [0-9]{1,6}', 'num ::= "-"? [0-9]{1,5} ("." [0-9]{1,2})?', 'bool ::= "true" | "false"'], lit = s => JSON.stringify(s);
+    const of = (s, key) => {
       if (s.enum) return "(" + s.enum.map(v => lit(JSON.stringify(v))).join(" | ") + ")";
       if (s.type === "object") { const id = "o" + rules.length; rules.push(""); const at = rules.length - 1;
-        rules[at] = `${id} ::= "{" ` + Object.entries(s.properties).map(([k, v], i) => { const one = `${lit((i ? "," : "") + JSON.stringify(k) + ":")} ${UNREAD.has(k) ? lit('""') : k === "emoji" || k === "note" ? k : of(v)}`; return i && s.required && !s.required.includes(k) ? `(${one})?` : one; }).join(" ") + ' "}"'; return id; }
-      if (s.type === "array") { const it = of(s.items), lo = s.minItems || 0, hi = s.maxItems; const more = `("," ${it}){${Math.max(0, lo - 1)},${hi ? hi - 1 : ""}}`; return lo ? `("[" ${it} ${more} "]")` : `("[" (${it} ${more})? "]")`; }
+        rules[at] = `${id} ::= "{" ` + Object.entries(s.properties).map(([k, v], i) => { const one = `${lit((i ? "," : "") + JSON.stringify(k) + ":")} ${UNREAD.has(k) ? lit('""') : k === "emoji" || k === "note" || k === "name" && !v.enum ? k : of(v, k)}`; return i && s.required && !s.required.includes(k) ? `(${one})?` : one; }).join(" ") + ' "}"'; return id; }
+      if (s.type === "array") { const it = of(s.items), lo = s.minItems || 0, hi = s.maxItems || MOST[key] || 4; const more = `("," ${it}){${Math.max(0, lo - 1)},${hi - 1}}`; return lo ? `("[" ${it} ${more} "]")` : `("[" (${it} ${more})? "]")`; }
       return { string: "str", integer: "int", number: "num", boolean: "bool" }[s.type];
     };
     const root = of(schema); return [`root ::= ${root}`, ...rules].join("\n");
